@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex, nofollow, noarchive">
+  <meta name="referrer" content="no-referrer">
+  <meta name="theme-color" content="#0f1b2d">
+  <title>Resonancia Magnética</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230f1b2d'/%3E%3Cpath d='M16 4v24M11 8h10M10 13h12M11 18h10M12 23h8' stroke='%23fff' stroke-width='2.5' stroke-linecap='round'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="css/estilos.css">
+</head>
+<body>
+
+  <!-- ============ PANTALLA DE INICIO ============ -->
+  <div id="inicio" class="pantalla">
+    <div id="inicioContenido" class="inicio-contenido">
+      <p class="cargando-inicial">Cargando…</p>
+    </div>
+  </div>
+
+  <!-- ============ VISOR DE IMÁGENES ============ -->
+  <div id="visor" class="pantalla visor" hidden>
+    <header class="vcab">
+      <button class="bcab" id="bInicio" title="Volver a la portada">
+        <svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg><span>Inicio</span>
+      </button>
+      <button class="bcab" id="bSeries" title="Mostrar u ocultar la lista de series">
+        <svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg><span>Series</span>
+      </button>
+      <div class="vcab-titulo">
+        <strong id="vPaciente"></strong>
+        <span id="vEstudio"></span>
+      </div>
+      <button class="bcab solo-grande" id="bMenos" title="Letra más pequeña"><span class="aa">A−</span></button>
+      <button class="bcab solo-grande" id="bMas" title="Letra más grande"><span class="aa">A+</span></button>
+      <button class="bcab" id="bAyuda" title="Cómo se usa">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6V14"/><path d="M12 17.5v.01"/></svg><span>Ayuda</span>
+      </button>
+    </header>
+
+    <aside id="lateral" class="lateral">
+      <div class="lat-cab">
+        <span>Elija el estudio</span>
+        <button class="bcerrar" id="bCerrarLateral" aria-label="Cerrar">✕</button>
+      </div>
+      <div id="pestanas" class="pestanas"></div>
+      <button id="bComparar" class="bcomparar">
+        <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M12 4v16"/></svg>
+        Comparar 2023 y 2026
+      </button>
+      <div class="lat-sub">Toque una serie para verla:</div>
+      <div id="listaSeries" class="lista-series"></div>
+    </aside>
+    <div id="fondoLateral" class="fondo-lateral"></div>
+
+    <main id="vistas" class="vistas una"></main>
+
+    <nav class="navcortes" id="navCortes">
+      <button class="bnav" id="bAnterior" title="Imagen anterior (flecha arriba)">
+        <svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>
+      </button>
+      <div class="nav-centro">
+        <div class="nav-texto"><span id="navTexto">Imagen – de –</span></div>
+        <input type="range" id="deslizador" min="1" max="1" value="1" aria-label="Cambiar de imagen">
+      </div>
+      <button class="bnav" id="bSiguiente" title="Imagen siguiente (flecha abajo)">
+        <svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg>
+      </button>
+      <button class="bnav bplay" id="bPlay" title="Pasar las imágenes automáticamente">
+        <svg viewBox="0 0 24 24" class="ico-play"><path d="M7 4l13 8-13 8z"/></svg>
+        <svg viewBox="0 0 24 24" class="ico-pausa"><path d="M7 4h4v16H7zM14 4h4v16h-4z"/></svg>
+      </button>
+    </nav>
+
+    <div id="barra" class="barra"></div>
+  </div>
+
+  <!-- ============ AYUDA ============ -->
+  <div id="ayuda" class="modal" hidden>
+    <div class="modal-caja" role="dialog" aria-modal="true" aria-labelledby="ayudaTitulo">
+      <button class="bcerrar grande" id="bCerrarAyuda" aria-label="Cerrar">✕</button>
+      <h2 id="ayudaTitulo">¿Cómo se usa?</h2>
+
+      <div class="ayuda-pasos">
+        <div class="paso"><b>1</b><p>A la izquierda (o en el botón <em>Series</em>) elija el <strong>año</strong> del estudio y luego la <strong>serie</strong> que quiere ver.</p></div>
+        <div class="paso"><b>2</b><p>Para pasar de una imagen a otra use los botones <strong>◀ ▶</strong> de abajo, o la barra deslizante.</p></div>
+        <div class="paso"><b>3</b><p>Elija una <strong>herramienta</strong> (Regla, Zoom, Brillo…) y luego arrastre sobre la imagen.</p></div>
+      </div>
+
+      <div class="ayuda-cols">
+        <section>
+          <h3>🖱️ En la computadora</h3>
+          <ul>
+            <li><strong>Rueda del ratón:</strong> pasa las imágenes.</li>
+            <li><strong>Ctrl + rueda:</strong> acerca o aleja (zoom).</li>
+            <li><strong>Botón derecho + arrastrar:</strong> brillo y contraste.</li>
+            <li><strong>Botón de la rueda + arrastrar:</strong> mover la imagen.</li>
+            <li><strong>Flechas del teclado:</strong> imagen anterior o siguiente.</li>
+            <li><strong>Esc:</strong> cancela una medida a medio hacer.</li>
+          </ul>
+        </section>
+        <section>
+          <h3>📱 En el celular o tablet</h3>
+          <ul>
+            <li><strong>Dos dedos (pellizcar):</strong> acercar o alejar.</li>
+            <li><strong>Dos dedos arrastrando:</strong> mover la imagen.</li>
+            <li><strong>Un dedo:</strong> hace lo que diga la herramienta elegida.</li>
+            <li>Gire el celular <strong>de lado</strong> para ver la imagen más grande.</li>
+          </ul>
+        </section>
+      </div>
+
+      <h3>🧰 Herramientas</h3>
+      <dl class="ayuda-herr">
+        <dt>Cortes</dt><dd>Arrastre hacia arriba o abajo para pasar las imágenes.</dd>
+        <dt>Mover</dt><dd>Arrastre para mover la imagen.</dd>
+        <dt>Zoom</dt><dd>Arrastre hacia arriba para acercar, hacia abajo para alejar.</dd>
+        <dt>Brillo</dt><dd>Arriba/abajo = más o menos brillo. Izquierda/derecha = contraste.</dd>
+        <dt>Regla</dt><dd>Arrastre de un punto a otro: muestra la distancia en milímetros.</dd>
+        <dt>Ángulo</dt><dd>Toque 3 puntos (el del medio es el vértice). Muestra los grados.</dd>
+        <dt>Área</dt><dd>Arrastre para dibujar un óvalo: muestra el área en cm².</dd>
+        <dt>Flecha</dt><dd>Arrastre para señalar algo. La punta queda donde empezó.</dd>
+        <dt>Ubicar</dt><dd>Con 2 pantallas del mismo año: toque un punto y la otra pantalla busca ese mismo lugar.</dd>
+        <dt>Reiniciar</dt><dd>Vuelve la imagen a su tamaño y brillo original.</dd>
+      </dl>
+      <p class="ayuda-nota">Puede mover las medidas tocando y arrastrando sus puntos. Las medidas quedan guardadas en este equipo.</p>
+      <button class="bgrande" id="bEntendido">Entendido</button>
+    </div>
+  </div>
+
+  <div id="aviso" class="aviso" hidden></div>
+
+  <script src="config.js"></script>
+  <script src="data/estudios.js"></script>
+  <script src="js/inflar.js"></script>
+  <script src="js/visor.js"></script>
+</body>
+</html>
