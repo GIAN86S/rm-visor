@@ -131,11 +131,11 @@ body.en-visor { background: var(--v-fondo); overflow: hidden; overscroll-behavio
 .lat-cab { display: flex; justify-content: space-between; align-items: center; font-weight: 700; color: var(--v-tinta2); font-size: .95rem; }
 .bcerrar { border: 0; background: var(--v-boton); color: #fff; width: 2.8rem; height: 2.8rem; border-radius: 12px; font-size: 1.2rem; display: none; }
 .bcerrar.grande { display: block; position: sticky; top: 0; float: right; background: #e6ebf2; color: var(--tinta); }
-.pestanas { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; }
+.pestanas { display: grid; grid-template-columns: repeat(3, 1fr); gap: .4rem; }
 .pestana {
   border: 3px solid transparent; border-radius: 14px; background: var(--v-boton); color: var(--v-tinta); padding: .5rem .4rem; text-align: center; line-height: 1.15;
 }
-.pestana b { display: block; font-size: 1.5rem; color: var(--c); }
+.pestana b { display: block; font-size: 1.15rem; color: var(--c); white-space: nowrap; }
 .pestana small { font-size: .8rem; color: var(--v-tinta2); }
 .pestana.sel { border-color: var(--c); background: #0f1b2d; }
 .bcomparar {
@@ -317,3 +317,11 @@ input[type=range]::-moz-range-thumb { width: 2rem; height: 2rem; border-radius: 
 }
 .menu-pop button { min-height: 3.2rem; border: 0; border-radius: 12px; background: var(--v-boton); color: #fff; text-align: left; padding: 0 1rem; font-weight: 700; font-size: 1rem; }
 .menu-pop button:hover { background: var(--v-boton-h); }
+
+/* Radiografías en la portada */
+.titulo-seccion { font-size: 1.7rem; margin: 1.6rem 0 .8rem; padding-left: .2rem; }
+.tarjeta-rx { margin-bottom: .4rem; }
+.miniaturas.rx { grid-template-columns: repeat(auto-fill, minmax(6.5rem, 1fr)); }
+.miniaturas.rx a { position: relative; display: block; border-radius: 10px; overflow: hidden; outline-offset: 2px; }
+.miniaturas.rx a:hover img { filter: brightness(1.2); }
+.miniaturas.rx span { position: absolute; left: .3rem; top: .3rem; background: var(--c); color: #000; font-weight: 800; border-radius: 8px; padding: 0 .45rem; font-size: 1rem; }

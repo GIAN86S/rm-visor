@@ -40,9 +40,13 @@
   function nombrePaciente() { return (D.paciente.nombres + ' ' + D.paciente.apellidos).trim(); }
 
   var COLORES = ['#3b8cff', '#ff9f1a'];
-  D.estudios.forEach(function (e, i) {
-    e.color = COLORES[i % 2];
+  var RM = D.estudios.filter(function (e) { return e.tipo !== 'rx'; });
+  D.estudios.forEach(function (e) {
+    var i = RM.indexOf(e);
+    e.esRx = e.tipo === 'rx';
+    e.color = e.esRx ? '#35d07f' : COLORES[i % 2];
     e.anio = e.fecha.slice(0, 4);
+    e.etiqueta = (e.esRx ? 'Rx ' : 'RM ') + e.anio;
     e.numero = i + 1;
     e.totalImagenes = 0;
     e.series.forEach(function (s) {
@@ -174,6 +178,8 @@
   function guardarMedidas() { guardar('rm-medidas-v1', MED); }
   function valorMedida(s, m) {
     var psx = s.pixel[1], psy = s.pixel[0], p = m.pts;
+    if (s.foto && m.tipo === 'regla') return 'foto: sin escala en mm';
+    if (s.foto && m.tipo === 'area') return 'foto: sin escala en cm²';
     if (m.tipo === 'regla') {
       return (Math.hypot((p[1].x - p[0].x) * psx, (p[1].y - p[0].y) * psy)).toFixed(1) + ' mm';
     }
@@ -200,7 +206,7 @@
     activo: 0,
     sync: true,
     textos: true,
-    estudioLista: D.estudios[D.estudios.length - 1],
+    estudioLista: D.estudios[0],
     paneles: [],
     cine: null,
     punto: null,
@@ -283,7 +289,7 @@
     this.detenerOps();
     this.serie = s;
     var n = s.cortes.length;
-    this.idx = idx == null ? Math.floor((n - 1) / 2) : clamp(idx, 0, n - 1);
+    this.idx = idx == null ? (s.foto ? 0 : Math.floor((n - 1) / 2)) : clamp(idx, 0, n - 1);
     this.v = { zoom: 1, panX: 0, panY: 0, rot: 0, flip: false };
     this.inv = false;
     this.wc = s.wc; this.ww = s.ww;
@@ -314,14 +320,14 @@
     this.pedirRender();
     var otro = otroPanel(this);
     if (otro && otro.serie && app.layout === 2) otro.pedirRender();
-    if (app.paneles[app.activo] === this) actualizarNav();
+    if (app.paneles[app.activo] === this) { if (this.serie.foto) actualizarUI(); else actualizarNav(); }
   };
 
   Panel.prototype.vistaCambiada = function () {
     this.pedirRender();
     if (app.sync && app.layout === 2) {
       var o = otroPanel(this);
-      if (o && o.serie && o.serie.plano === this.serie.plano) {
+      if (o && o.serie && o.serie.plano === this.serie.plano && !this.serie.foto) {
         o.v = { zoom: this.v.zoom, panX: this.v.panX, panY: this.v.panY, rot: this.v.rot, flip: this.v.flip };
         o.pedirRender();
       }
@@ -474,7 +480,16 @@
     var t = this.el.classList;
     if (app.textos) t.remove('sin-textos'); else t.add('sin-textos');
     var cargando = s.cargados < n ? '<br>Cargando ' + s.cargados + ' de ' + n + '…' : '';
-    this.esq.ai.innerHTML = '<span class="chip" style="--c:' + e.color + '">' + e.anio + '</span>' +
+    if (s.foto) {
+      this.esq.ai.innerHTML = '<span class="chip" style="--c:' + e.color + '">' + e.etiqueta + '</span>' +
+        '<span class="t1">' + esc(c.titulo || s.nombre) + '</span><br>' + fechaCorta(e.fecha) + cargando;
+      this.esq.ad.innerHTML = '<span class="grande">Radiografía ' + (this.idx + 1) + ' / ' + n + '</span>';
+      this.esq.bi.innerHTML = 'Zoom ' + Math.round(this.v.zoom * 100) + ' %' + (this.inv ? '<br>Invertido' : '');
+      this.esq.bd.innerHTML = 'Foto de la placa';
+      this.ori.n.textContent = this.ori.s.textContent = this.ori.o.textContent = this.ori.e.textContent = '';
+      return;
+    }
+    this.esq.ai.innerHTML = '<span class="chip" style="--c:' + e.color + '">' + e.etiqueta + '</span>' +
       '<span class="t1">' + esc(s.nombre) + '</span><br>' + fechaCorta(e.fecha) + cargando;
     this.esq.ad.innerHTML = '<span class="grande">Imagen ' + (this.idx + 1) + ' / ' + n + '</span>' +
       (c.loc != null ? '<br>Posición ' + c.loc.toFixed(1) + ' mm' : '');
@@ -496,7 +511,7 @@
   // Líneas de referencia y punto ubicado
   Panel.prototype.dibujarReferencias = function (ctx) {
     var s = this.serie, self = this;
-    if (app.layout !== 2) return;
+    if (app.layout !== 2 || s.foto) return;
     var o = otroPanel(this);
     if (o && o.serie && o.serie.marco && o.serie.marco === s.marco && o.serie !== s) {
       var gA = geom(o.serie, o.idx), gB = geom(s, this.idx);
@@ -817,6 +832,7 @@
 
   Panel.prototype.ubicar = function (ip) {
     var s = this.serie;
+    if (s.foto) { aviso('Ubicar solo funciona con las resonancias', 2500); return; }
     var P = imgAPac(s, this.idx, ip.x, ip.y);
     app.punto = { marco: s.marco, P: P };
     var o = otroPanel(this);
@@ -859,7 +875,7 @@
   function sincronizarDesde(A) {
     if (!app.sync || app.layout !== 2) return;
     var B = otroPanel(A);
-    if (!B || !B.serie || !A.serie || B.serie.plano !== A.serie.plano) return;
+    if (!B || !B.serie || !A.serie || B.serie.plano !== A.serie.plano || A.serie.foto) return;
     var j;
     if (A.serie.marco && A.serie.marco === B.serie.marco) {
       var s = A.serie;
@@ -1136,7 +1152,9 @@
       app.activo = 0;
     } else {
       var A = app.paneles[0], B = app.paneles[1];
-      if (!B.serie && A.serie) {
+      if (!B.serie && A.serie && A.serie.foto) {
+        B.mostrarSerie(A.serie, Math.min(A.idx + 1, A.serie.cortes.length - 1));
+      } else if (!B.serie && A.serie) {
         // por defecto: misma fecha, otro plano (para ver líneas de referencia)
         var e = A.serie.estudio, quiero = A.serie.plano === 'axial' ? 'sagital' : 'axial';
         var alt = e.series.filter(function (s) { return s.plano === quiero && s.orden < 80; })[0] || e.series[0];
@@ -1177,7 +1195,7 @@
       var vertical = window.matchMedia('(orientation: portrait)').matches && !window.matchMedia('(max-height: 560px) and (orientation: landscape)').matches;
       lado = ' · ' + (P.i === 0 ? (vertical ? 'arriba' : 'izquierda') : (vertical ? 'abajo' : 'derecha'));
     }
-    $('#navTexto').textContent = 'Imagen ' + (P.idx + 1) + ' de ' + n + lado;
+    $('#navTexto').textContent = (P.serie.foto ? 'Radiografía ' : 'Imagen ') + (P.idx + 1) + ' de ' + n + lado;
   }
 
   function actualizarUI() {
@@ -1185,7 +1203,9 @@
     $('#vPaciente').textContent = nombrePaciente();
     if (P && P.serie) {
       var e = P.serie.estudio;
-      $('#vEstudio').textContent = 'Estudio del ' + fechaMedia(e.fecha) + ' · ' + P.serie.nombre;
+      $('#vEstudio').textContent = e.esRx
+        ? 'Radiografías del ' + fechaMedia(e.fecha) + ' · ' + (P.serie.cortes[P.idx].titulo || '')
+        : 'Resonancia del ' + fechaMedia(e.fecha) + ' · ' + P.serie.nombre;
       app.estudioLista = e;
     } else {
       $('#vEstudio').textContent = '';
@@ -1197,13 +1217,25 @@
 
   function construirLateral() {
     var est = app.estudioLista, P = panelActivo();
+    $('.lat-sub').textContent = est.esRx ? 'Toque una radiografía para verla:' : 'Toque una serie para verla:';
     var h = '';
     D.estudios.forEach(function (e) {
-      h += '<button class="pestana' + (e === est ? ' sel' : '') + '" data-est="' + e.id + '" style="--c:' + e.color + '"><b>' + e.anio + '</b><small>' + fechaCorta(e.fecha) + '</small></button>';
+      h += '<button class="pestana' + (e === est ? ' sel' : '') + '" data-est="' + e.id + '" style="--c:' + e.color + '"><b>' + e.etiqueta + '</b><small>' + (e.esRx ? 'Radiografías' : 'Resonancia') + '</small></button>';
     });
     $('#pestanas').innerHTML = h;
     h = '';
     var extra = false;
+    if (est.esRx) {
+      var sr = est.series[0];
+      sr.cortes.forEach(function (c, k) {
+        var sel = P && P.serie === sr && P.idx === k;
+        h += '<button class="serie' + (sel ? ' sel' : '') + '" data-est="' + est.id + '" data-serie="' + sr.id + '" data-idx="' + k + '">' +
+          '<img src="' + c.miniatura + '" alt="">' +
+          '<div><b>' + (k + 1) + '. ' + esc(c.titulo) + '</b><em>' + (sel ? 'en pantalla' : '') + '</em></div></button>';
+      });
+      $('#listaSeries').innerHTML = h;
+      return;
+    }
     est.series.forEach(function (s) {
       if (s.orden >= 80 && !extra) { extra = true; h += '<div class="grupo-extra">Imágenes adicionales (columna completa por partes):</div>'; }
       var sel = P && P.serie === s;
@@ -1223,8 +1255,8 @@
   }
 
   function comparar() {
-    var A = D.estudios[0], B = D.estudios[D.estudios.length - 1];
-    var P = panelActivo(), desc = P && P.serie && P.serie.orden < 80 ? P.serie.descripcion : 'Sag T2 frFSE';
+    var A = RM[0], B = RM[RM.length - 1];
+    var P = panelActivo(), desc = P && P.serie && !P.serie.foto && P.serie.orden < 80 ? P.serie.descripcion : 'Sag T2 frFSE';
     function igual(e) { return e.series.filter(function (s) { return s.descripcion === desc; })[0] || seriePrincipal(e); }
     app.paneles[0].mostrarSerie(igual(A));
     app.paneles[1].mostrarSerie(igual(B));
@@ -1234,7 +1266,7 @@
     activarPanel(0);
     cerrarLateral();
     var vertical = window.matchMedia('(orientation: portrait)').matches;
-    aviso((vertical ? 'Arriba: ' : 'Izquierda: ') + A.anio + '   ·   ' + (vertical ? 'Abajo: ' : 'Derecha: ') + B.anio, 3500);
+    aviso((vertical ? 'Arriba: ' : 'Izquierda: ') + A.etiqueta + '   ·   ' + (vertical ? 'Abajo: ' : 'Derecha: ') + B.etiqueta, 3500);
     actualizarUI();
   }
 
@@ -1294,7 +1326,9 @@
       var b = e.target.closest('[data-serie]');
       if (!b) return;
       detenerCine();
-      panelActivo().mostrarSerie(buscarSerie(b.dataset.est, b.dataset.serie));
+      var P0 = panelActivo(), sb = buscarSerie(b.dataset.est, b.dataset.serie);
+      if (b.dataset.idx != null && P0.serie === sb) P0.setIdx(+b.dataset.idx);
+      else P0.mostrarSerie(sb, b.dataset.idx != null ? +b.dataset.idx : null);
       cerrarLateral();
       actualizarUI();
     });
@@ -1347,7 +1381,9 @@
     var estudios = D.estudios;
     h += '<div class="tamano">Tamaño de letra: <button id="pMenos" aria-label="Letra más pequeña">A−</button><button id="pMas" aria-label="Letra más grande">A+</button></div>';
     h += '<header class="portada-cab"><h1>' + esc(CFG.titulo || 'Resonancia Magnética') + '</h1>';
-    h += '<p class="sub">' + estudios.length + ' estudios para comparar · ' + estudios.map(function (e) { return e.anio; }).join(' y ') + '</p>';
+    var RXs = estudios.filter(function (e) { return e.esRx; });
+    h += '<p class="sub">' + (RXs.length ? 'Radiografías (' + RXs.map(function (e) { return e.anio; }).join(', ') + ') y ' : '') +
+      RM.length + ' resonancias magnéticas (' + RM.map(function (e) { return e.anio; }).join(' y ') + ')</p>';
     h += '<div class="paciente"><div class="nombre">' + esc(nombrePaciente()) + '</div>';
     h += '<div class="dato"><small>Paciente (apellidos)</small><span>' + esc(p.apellidos) + '</span></div>';
     h += '<div class="dato"><small>Fecha de nacimiento</small><span>' + (p.nacimiento ? fechaMedia(p.nacimiento) : '—') + '</span></div>';
@@ -1361,15 +1397,37 @@
         (CFG.contacto ? (CFG.mensaje ? '\n\n' : '') + '<strong>Contacto:</strong>' + esc(CFG.contacto) : '') + '</div>';
     }
 
+    // 1) RADIOGRAFÍAS (primero)
+    RXs.forEach(function (e) {
+      var sr = e.series[0];
+      h += '<h2 class="titulo-seccion">1. Radiografías</h2>';
+      h += '<article class="tarjeta tarjeta-rx" style="--c:' + e.color + '">';
+      h += '<span class="etq">Radiografías · ' + e.anio + '</span>';
+      h += '<h2>' + fechaLarga(e.fecha) + '</h2>';
+      h += '<p class="desc">' + esc(e.descripcion) + ' · ' + sr.cortes.length + ' placas (fotos)</p>';
+      h += '<ul>';
+      h += '<li>🏥 <b>Lugar:</b> ' + esc(e.institucion) + '</li>';
+      if (e.medico) h += '<li>👩‍⚕️ <b>Médico:</b> ' + esc(e.medico) + '</li>';
+      if (e.edad) h += '<li>🎂 <b>Edad en ese estudio:</b> ' + esc(e.edad) + '</li>';
+      h += '</ul>';
+      h += '<div class="miniaturas rx">' + sr.cortes.map(function (c, k) {
+        return '<a href="#estudio/' + e.id + '/' + sr.id + '/' + k + '" title="' + esc(c.titulo) + '"><img src="' + c.miniatura + '" alt="' + esc(c.titulo) + '"><span>' + (k + 1) + '</span></a>';
+      }).join('') + '</div>';
+      h += '<a class="bgrande" href="#estudio/' + e.id + '">Ver las radiografías</a>';
+      h += '</article>';
+    });
+
+    // 2) RESONANCIAS
+    h += '<h2 class="titulo-seccion">' + (RXs.length ? '2. ' : '') + 'Resonancias magnéticas</h2>';
     h += '<div class="bcomparar-portada"><a class="bgrande verde" href="#comparar">' +
       '<svg viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M12 4v16"/></svg>' +
-      'Comparar ' + estudios.map(function (e) { return e.anio; }).join(' y ') + ' lado a lado</a></div>';
+      'Comparar resonancias ' + RM.map(function (e) { return e.anio; }).join(' y ') + ' lado a lado</a></div>';
 
     h += '<div class="estudios">';
-    estudios.slice().reverse().forEach(function (e) {
+    RM.slice().reverse().forEach(function (e) {
       var principales = e.series.filter(function (s) { return s.orden < 80; });
       h += '<article class="tarjeta" style="--c:' + e.color + '">';
-      h += '<span class="etq">Estudio ' + e.anio + (e.numero === estudios.length ? ' · el más reciente' : ' · anterior') + '</span>';
+      h += '<span class="etq">Resonancia ' + e.anio + (e.numero === RM.length ? ' · la más reciente' : ' · anterior') + '</span>';
       h += '<h2>' + fechaLarga(e.fecha) + '</h2>';
       h += '<p class="desc">' + esc(descEstudio(e.descripcion)) + '</p>';
       h += '<ul>';
@@ -1379,7 +1437,7 @@
       h += '<li>🖼️ <b>' + e.series.length + ' series</b> · ' + e.totalImagenes + ' imágenes</li>';
       h += '</ul>';
       h += '<div class="miniaturas">' + principales.slice(0, 4).map(function (s) { return '<img src="' + s.miniatura + '" alt="' + esc(s.nombre) + '">'; }).join('') + '</div>';
-      h += '<a class="bgrande" href="#estudio/' + e.id + '">Ver estudio de ' + e.anio + '</a>';
+      h += '<a class="bgrande" href="#estudio/' + e.id + '">Ver resonancia de ' + e.anio + '</a>';
       h += '</article>';
     });
     h += '</div>';
@@ -1390,10 +1448,10 @@
       '<div><b>3</b><p>Elija una herramienta: <strong>Regla</strong>, <strong>Zoom</strong>, <strong>Brillo</strong>… El botón <strong>Ayuda</strong> lo explica todo.</p></div>' +
       '</div></section>';
 
-    h += '<section class="seccion"><details class="descargas"><summary>📥 Descargar archivos originales (DICOM)</summary>' +
-      '<p>Solo si desea abrirlos en un programa médico (RadiAnt, Horos, OsiriX, etc.). Para mirar las imágenes no hace falta descargar nada.</p>';
+    h += '<section class="seccion"><details class="descargas"><summary>📥 Descargar archivos originales</summary>' +
+      '<p>Solo si desea guardarlos o abrir las resonancias (DICOM) en un programa médico (RadiAnt, Horos, OsiriX, etc.). Para mirar las imágenes no hace falta descargar nada.</p>';
     estudios.forEach(function (e) {
-      h += '<h3>Estudio del ' + fechaMedia(e.fecha) + '</h3>';
+      h += '<h3>' + (e.esRx ? 'Radiografías (fotos originales a color)' : 'Resonancia') + ' del ' + fechaMedia(e.fecha) + '</h3>';
       e.series.forEach(function (s) {
         h += '<a href="' + s.zip + '" download><span>' + esc(s.nombre) + ' (' + s.cortes.length + ' imágenes)</span><span>' + s.zipMB + ' MB</span></a>';
       });
@@ -1430,7 +1488,7 @@
       ponerLayout(1);
       app.estudioLista = e;
       app.paneles[1].vaciar();
-      app.paneles[0].mostrarSerie(s);
+      app.paneles[0].mostrarSerie(s, partesRuta[3] != null && partesRuta[3] !== '' ? +partesRuta[3] : null);
       actualizarUI();
     }
     setTimeout(function () { app.paneles.forEach(function (p) { p.redimensionar(); }); }, 30);

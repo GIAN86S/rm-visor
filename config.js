@@ -5,7 +5,7 @@
  */
 window.CONFIG = {
   // Título grande de la página
-  titulo: "Resonancia Magnética de Columna Lumbar",
+  titulo: "Radiografías y Resonancias de Columna",
 
   // Nombre del médico a quien va dirigido (aparece como "Para: ...")
   medico: "",
